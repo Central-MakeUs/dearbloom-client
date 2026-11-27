@@ -23,18 +23,15 @@ jobs:
       fail-fast: false
       matrix:
         project:
-          - name: dearbloom-astro
-            id: prj_oD2vv3T3LatUfv3cF4ixjl0KW0Ja
-            node: "26.x"
-            paths: '^(apps/user/astro/|[^/]+$|\.github/workflows/vercel-deploy\.yml|packages/|libs/|shared/)'
-          - name: dearday-admin
-            id: prj_fzAYYAC8KX0XQdmwgbvKksshRjJd
-            node: "26.x"
-            paths: '^(apps/admin/|[^/]+$|\.github/workflows/vercel-deploy\.yml|packages/|libs/|shared/)'
           - name: dearbloom-next
             id: prj_DA65XFNrBVhKHIKFTLTtLBu2Anjh
-            node: "26.x"
             paths: '^(apps/user/next/|[^/]+$|\.github/workflows/vercel-deploy\.yml|packages/|libs/|shared/)'
+          - name: dearday-admin
+            id: prj_fzAYYAC8KX0XQdmwgbvKksshRjJd
+            paths: '^(apps/admin/|[^/]+$|\.github/workflows/vercel-deploy\.yml|packages/|libs/|shared/)'
+          - name: dearbloom-astro
+            id: prj_oD2vv3T3LatUfv3cF4ixjl0KW0Ja
+            paths: '^(apps/user/astro/|[^/]+$|\.github/workflows/vercel-deploy\.yml|packages/|libs/|shared/)'
     env:
       VERCEL_ORG_ID: team_nCZWf2xDrSy6n4GQVDs7b1El
       VERCEL_PROJECT_ID: ${{ matrix.project.id }}
@@ -63,25 +60,11 @@ jobs:
             echo "No changes for ${{ matrix.project.name }}, skipping."
           fi
 
-      - uses: actions/setup-node@v5
-        if: steps.changed.outputs.run == 'true'
-        with:
-          node-version: ${{ matrix.project.node }}
-
-      - name: Install Vercel CLI and package managers
-        if: steps.changed.outputs.run == 'true'
-        run: npm install --global vercel@latest pnpm@latest
-
-      - name: Pull Vercel settings
-        if: steps.changed.outputs.run == 'true'
-        run: vercel pull --yes --environment=${{ env.PROD == 'true' && 'production' || 'preview' }} --token="$VERCEL_TOKEN"
-
-      - name: Build
-        if: steps.changed.outputs.run == 'true'
-        run: vercel build ${{ env.PROD == 'true' && '--prod' || '' }} --token="$VERCEL_TOKEN"
-
+      # Build runs on Vercel (not --prebuilt): Sensitive env vars can't be pulled,
+      # and Vercel keeps using the project's own Node version / package manager.
       - name: Deploy
         if: steps.changed.outputs.run == 'true'
         run: |
-          url=$(vercel deploy --prebuilt ${{ env.PROD == 'true' && '--prod' || '' }} --token="$VERCEL_TOKEN")
+          npm install --global vercel@latest
+          url=$(vercel deploy --yes --archive=tgz ${{ env.PROD == 'true' && '--prod' || '' }} --token="$VERCEL_TOKEN")
           echo "### ${{ matrix.project.name }}: $url" >> "$GITHUB_STEP_SUMMARY"
