@@ -43,6 +43,13 @@ export default async function ArtistMyPage() {
 
   const displayName = artist.nickname;
 
+  const universityPrompt =
+    (artist.universityList ?? []).length === 0 ? (
+      <AppLink href="/app/artist/profile#universities" className="truncate text-caption-1 text-primary">
+        학교 미등록 · 등록하고 검색 노출 받기 ›
+      </AppLink>
+    ) : null;
+
   const profile = (
     <section className="flex items-center justify-between px-4 pt-5">
       <div className="flex min-w-0 items-center gap-3">
@@ -54,6 +61,7 @@ export default async function ArtistMyPage() {
         <div className="flex min-w-0 flex-col gap-0.5">
           <span className="truncate text-head-2 text-neutral-950">{displayName}</span>
           <span className="truncate text-caption-1 text-neutral-600">{me.email}</span>
+          {universityPrompt}
         </div>
       </div>
       <AppLink

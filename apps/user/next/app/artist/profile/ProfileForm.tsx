@@ -6,9 +6,15 @@ import { replaceApp } from '@/src/lib/appNavigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { nicknameSchema, type ArtistMe, type ArtistRegionCode } from '@dearbloom/shared';
+import {
+  nicknameSchema,
+  type ArtistMe,
+  type ArtistRegionCode,
+  type UniversitySummary,
+} from '@dearbloom/shared';
 import { Button, Field, Input, Spinner, Textarea, showToast } from '@dearbloom/ui';
 import { ArtistRegionField } from '@/src/components/common/ArtistRegionField';
+import { ArtistUniversityField } from '@/src/components/common/ArtistUniversityField';
 import { FileField } from '@/src/components/common/FileField';
 import { goLogin } from '@/src/lib/goLogin';
 import { optimizedImageUrl } from '@/src/lib/imageUrl';
@@ -26,6 +32,13 @@ function sameRegions(a: ArtistRegionCode[], b: ArtistRegionCode[]): boolean {
   const sa = [...a].sort();
   const sb = [...b].sort();
   return sa.every((v, i) => v === sb[i]);
+}
+
+/** 촬영 가능 학교 비교(순서 무관). */
+function sameUniversities(a: UniversitySummary[], b: UniversitySummary[]): boolean {
+  if (a.length !== b.length) return false;
+  const ids = new Set(a.map((university) => university.universityId));
+  return b.every((university) => ids.has(university.universityId));
 }
 
 const REGION_REQUIRED_MSG = '활동 지역을 1개 이상 선택해주세요';
@@ -49,6 +62,8 @@ export function ProfileForm({ initial }: { initial: ArtistMe }) {
   const initialRegions = initial.regionList ?? [];
   const [regions, setRegions] = useState<ArtistRegionCode[]>(initialRegions);
   const [regionError, setRegionError] = useState<string | null>(null);
+  const initialUniversities = initial.universityList ?? [];
+  const [universities, setUniversities] = useState<UniversitySummary[]>(initialUniversities);
   const [imageFile, setImageFile] = useState<File | null>(null);
 
   async function uploadImage(file: File): Promise<string> {
@@ -84,11 +99,15 @@ export function ProfileForm({ initial }: { initial: ArtistMe }) {
         regionList?: ArtistRegionCode[];
         travelFee?: string;
         artistImageUrl?: string;
+        universityIdList?: number[];
       } = {};
       if (dirtyFields.nickname) patch.nickname = values.nickname;
       if (dirtyFields.intro) patch.intro = values.intro;
       if (dirtyFields.travelFee) patch.travelFee = values.travelFee;
       if (!sameRegions(regions, initialRegions)) patch.regionList = regions;
+      if (!sameUniversities(universities, initialUniversities)) {
+        patch.universityIdList = universities.map((university) => university.universityId);
+      }
       if (imageFile) patch.artistImageUrl = await uploadImage(imageFile);
 
       // 변경 사항이 없으면 네트워크 호출 생략.
@@ -153,6 +172,17 @@ export function ProfileForm({ initial }: { initial: ArtistMe }) {
         }}
         value={regions}
       />
+
+      <div id="universities">
+        <ArtistUniversityField
+          label="촬영 가능한 학교"
+          onValueChange={setUniversities}
+          value={universities}
+        />
+        <p className="mt-1 text-caption-2 text-neutral-500">
+          학교를 등록하면 학교별 검색 페이지에 작가님이 노출돼요.
+        </p>
+      </div>
 
       <Field label="출장비 안내" htmlFor="travelFee">
         <Textarea

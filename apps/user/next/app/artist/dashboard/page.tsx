@@ -1,6 +1,10 @@
+import { cookies } from 'next/headers';
 import { ChevronRight } from 'lucide-react';
+import { getArtistMe } from '@dearbloom/shared';
 import { Badge, Card, Header } from '@dearbloom/ui';
 import { AppLink } from '@/src/components/common/AppLink';
+
+export const dynamic = 'force-dynamic';
 
 const items: { label: string; desc: string; href?: string }[] = [
   { label: '일정 관리', desc: '촬영 가능 일정 · 예약 불가 관리', href: '/app/artist/schedule' },
@@ -12,10 +16,34 @@ const items: { label: string; desc: string; href?: string }[] = [
   // { label: '포인트 현황', desc: '준비중', href: '/app/artist/points' },
 ];
 
-export default function ArtistDashboardPage() {
+/** 학교가 없는 작가만 true. 조회 실패·비로그인이면 카드를 띄우지 않는다(대시보드 자체는 그대로 보여야 함). */
+async function needsUniversity(): Promise<boolean> {
+  const token = (await cookies()).get('accessToken')?.value;
+  if (!token) return false;
+  const artist = await getArtistMe({ token }).catch(() => null);
+  return !!artist && (artist.universityList ?? []).length === 0;
+}
+
+export default async function ArtistDashboardPage() {
+  const universityCard = (await needsUniversity()) ? (
+    <section className="mx-4 mt-2 flex items-center justify-between gap-3 rounded-lg bg-primary-50 px-4 py-4">
+      <div className="min-w-0">
+        <p className="text-body-4 text-neutral-950">촬영 가능한 학교를 등록해 주세요</p>
+        <p className="mt-0.5 text-caption-1 text-neutral-600">학교 검색 페이지에 작가님이 노출돼요.</p>
+      </div>
+      <AppLink
+        href="/app/artist/profile#universities"
+        className="shrink-0 rounded-md bg-neutral-950 px-3 py-2 text-body-5 text-neutral-0"
+      >
+        등록하기
+      </AppLink>
+    </section>
+  ) : null;
+
   return (
     <div className="mx-auto max-w-md lg:max-w-screen-lg">
       <Header showBack={false} title="대시보드" wideOnPc />
+      {universityCard}
 
       {/* PC(lg 이상)는 카드 2열. */}
       <div className="mt-2 flex flex-col gap-2 px-4 lg:grid lg:grid-cols-2 lg:gap-4">

@@ -74,6 +74,10 @@ export function parseFilterParams(url: URL): ArtworkListParams {
   const sort = q.get('sort');
   if (sort && SORT_ORDERS.includes(sort as ArtworkSortOrder)) params.sort = sort as ArtworkSortOrder;
 
+  // 학교별 페이지(/school/...) 의 무한스크롤이 /api/artworks 로 넘긴다. 탐색 화면 필터에는 없다.
+  const universityId = Number(q.get('universityId'));
+  if (Number.isInteger(universityId) && universityId > 0) params.universityId = universityId;
+
   return params;
 }
 
@@ -102,6 +106,7 @@ export function toSearchParams(params: ArtworkListParams, view?: ArtworkView): U
   }
   if (params.region) q.set('region', params.region);
   if (params.headCount !== undefined) q.set('headCount', String(params.headCount));
+  if (params.universityId !== undefined) q.set('universityId', String(params.universityId));
   if (params.sort && params.sort !== 'LATEST') q.set('sort', params.sort);
   if (view === 'list') q.set('view', 'list');
   return q;
