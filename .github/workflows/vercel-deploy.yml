@@ -68,3 +68,9 @@ jobs:
           npm install --global vercel@latest
           url=$(vercel deploy --yes --archive=tgz ${{ env.PROD == 'true' && '--prod' || '' }} --token="$VERCEL_TOKEN")
           echo "### ${{ matrix.project.name }}: $url" >> "$GITHUB_STEP_SUMMARY"
+          # dev 서버(astro vercel.json)는 /app 을 <project>-git-develop-dearbloom1.vercel.app 으로 rewrite 한다.
+          # CLI 배포는 Git 연동과 달리 이 branch alias 를 옮겨 주지 않으므로 develop 은 직접 옮긴다.
+          if [ "${{ github.ref_name }}" = "develop" ]; then
+            vercel alias set "$url" "${{ matrix.project.name }}-git-develop-dearbloom1.vercel.app" \
+              --scope=dearbloom1 --token="$VERCEL_TOKEN"
+          fi
