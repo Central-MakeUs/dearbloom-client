@@ -4,10 +4,11 @@ import { useState, type ChangeEvent, type ReactNode } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 
-import { nicknameSchema, type ArtistRegionCode } from '@dearbloom/shared';
+import { nicknameSchema, type ArtistRegionCode, type UniversitySummary } from '@dearbloom/shared';
 import { BottomButton, Header, Spinner, TextField, cn } from '@dearbloom/ui';
 
 import { ArtistRegionField } from '@/src/components/common/ArtistRegionField';
+import { ArtistUniversityField } from '@/src/components/common/ArtistUniversityField';
 import { OnboardingProgress } from '@/src/components/common/OnboardingProgress';
 import { withFlashToast } from '@/src/lib/flashToast';
 import { navigateAppBack } from '@/src/lib/appNavigation';
@@ -15,11 +16,25 @@ import { PC_FLOW_BACKDROP, PC_FLOW_CARD } from '@/src/lib/pcFrame';
 
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
 
-function StepHeader({ onBack, step }: { onBack: () => void; step: 2 | 3 }) {
+function StepHeader({
+  onBack,
+  onSkip,
+  step,
+}: {
+  onBack: () => void;
+  onSkip?: () => void;
+  step: 2 | 3 | 4;
+}) {
+  const skipButton = onSkip ? (
+    <button className="px-2 text-body-5 text-neutral-600" onClick={onSkip} type="button">
+      건너뛰기
+    </button>
+  ) : null;
+
   return (
     <div>
-      <Header onBack={onBack} staticOnPc />
-      <OnboardingProgress step={step} total={3} />
+      <Header onBack={onBack} right={skipButton} staticOnPc />
+      <OnboardingProgress step={step} total={4} />
     </div>
   );
 }
@@ -32,7 +47,7 @@ export function ArtistOnboardingForm({
   hasServerError: boolean;
 }) {
   const router = useRouter();
-  const [step, setStep] = useState<'name' | 'profile'>('name');
+  const [step, setStep] = useState<'name' | 'school' | 'profile'>('name');
   const [name, setName] = useState('');
   const [isNameTouched, setIsNameTouched] = useState(false);
   const [isDuplicateNickname, setIsDuplicateNickname] = useState(false);
@@ -41,6 +56,7 @@ export function ArtistOnboardingForm({
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [regions, setRegions] = useState<ArtistRegionCode[]>([]);
+  const [universities, setUniversities] = useState<UniversitySummary[]>([]);
   const [regionError, setRegionError] = useState<string | null>(null);
   const [error, setError] = useState(
     hasServerError ? '작가 정보를 저장하지 못했습니다. 입력값을 확인해 주세요.' : '',
@@ -59,7 +75,7 @@ export function ArtistOnboardingForm({
   const continueFromName = async () => {
     if (!isNameValid || isCheckingName) return;
     if (forceOnboarding) {
-      setStep('profile');
+      setStep('school');
       return;
     }
 
@@ -74,7 +90,7 @@ export function ArtistOnboardingForm({
       if (!response.ok) throw new Error(body.message);
 
       setIsDuplicateNickname(body.available === false);
-      if (body.available) setStep('profile');
+      if (body.available) setStep('school');
     } catch (caught) {
       setError(
         caught instanceof Error && caught.message
@@ -155,6 +171,9 @@ export function ArtistOnboardingForm({
     try {
       const formData = new FormData();
       regions.forEach((region) => formData.append('region', region));
+      universities.forEach((university) =>
+        formData.append('universityId', String(university.universityId)),
+      );
       formData.set('imageUrl', await uploadImage(imageFile));
       formData.set('nickname', trimmedName);
 
@@ -332,6 +351,28 @@ export function ArtistOnboardingForm({
     );
   }
 
+  if (step === 'school') {
+    const content = (
+      <section className="px-4 pt-7">
+        <h1 className="text-head-1 text-neutral-900">촬영 가능한 학교를 선택해 주세요.</h1>
+        <p className="mt-2 text-body-2 text-neutral-800">
+          여러 개 선택할 수 있어요. 학교를 등록하면
+          <br />
+          학교별 검색 페이지에 작가님이 노출돼요.
+        </p>
+        <div className="mt-8">
+          <ArtistUniversityField onValueChange={setUniversities} value={universities} />
+        </div>
+      </section>
+    );
+
+    return pageShell(
+      <StepHeader onBack={() => setStep('name')} onSkip={() => setStep('profile')} step={3} />,
+      content,
+      footer('다음', () => setStep('profile')),
+    );
+  }
+
   const content = (
     <section className="px-4 pt-4">
       <div className="px-1 py-3">
@@ -350,7 +391,7 @@ export function ArtistOnboardingForm({
   );
 
   return pageShell(
-    <StepHeader onBack={() => setStep('name')} step={3} />,
+    <StepHeader onBack={() => setStep('school')} step={4} />,
     content,
     footer('디어블룸 시작하기', submit, !imageFile || regions.length === 0, 'green'),
   );

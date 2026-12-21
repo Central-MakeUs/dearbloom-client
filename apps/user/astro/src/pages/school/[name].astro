@@ -1,13 +1,116 @@
 ---
-import BaseLayout from '@/layouts/BaseLayout.astro';
-const { name } = Astro.params;
+export const prerender = false; // 학교 목록·작품을 요청 시 API 로 가져옴
 
-export function getStaticPaths() {
-  return [];
+import AppShellLayout from '@/layouts/AppShellLayout.astro';
+import { AppHeader } from '@dearbloom/ui';
+import { ArtworkFeed } from '@/components/ArtworkFeed';
+import {
+  ARTWORK_PAGE_SIZE,
+  fetchPublicWithAuthFallback,
+  getArtworkPage,
+  getUniversitiesWithArtists,
+  universityDisplayName,
+  type ArtworkPage,
+  type UniversityWithArtists,
+} from '@dearbloom/shared';
+import { toQueryString } from '@/lib/artworkFilter';
+import { findSchoolBySlug } from '@/lib/schoolSlug';
+
+/*
+  학교별 페이지 — 그 학교를 "촬영 가능한 학교"로 등록한 작가의 작품 목록.
+  내용보다 학교명이 주소·제목에 들어가 검색엔진에 잡히는 게 목적이다(sitemap 에도 올린다).
+  주소 규칙은 lib/schoolSlug.ts.
+*/
+
+const token = Astro.cookies.has('onboardingPending')
+  ? undefined
+  : Astro.cookies.get('accessToken')?.value;
+
+let school: UniversityWithArtists | undefined;
+let loadFailed = false;
+try {
+  school = findSchoolBySlug(await getUniversitiesWithArtists(), Astro.params.name ?? '');
+} catch (e) {
+  console.error('[school] getUniversitiesWithArtists 실패', e);
+  loadFailed = true;
 }
+
+let page: ArtworkPage = { artworkList: [], totalCount: 0, nextCursor: null, hasNext: false };
+if (school) {
+  const universityId = school.universityId;
+  try {
+    const { data, tokenExpired } = await fetchPublicWithAuthFallback(
+      (o) => getArtworkPage({ universityId, size: ARTWORK_PAGE_SIZE.DEFAULT }, o),
+      token,
+    );
+    page = data;
+    if (tokenExpired) Astro.cookies.delete('accessToken', { path: '/' });
+  } catch (e) {
+    console.error('[school] getArtworkPage 실패', e);
+    loadFailed = true;
+  }
+}
+
+if (loadFailed) {
+  // 일시 오류는 크롤러가 나중에 다시 오도록 503.
+  Astro.response.status = 503;
+} else if (!school) {
+  Astro.response.status = 404;
+} else if (token) {
+  // 로그인 시 저장상태(isSaved)가 섞인다 → 공유 캐시 금지.
+  Astro.response.headers.set('Cache-Control', 'private, no-store');
+} else {
+  Astro.response.headers.set('Cache-Control', 'public, max-age=0, s-maxage=300, stale-while-revalidate=3600');
+  Astro.response.headers.set('Vary', 'Cookie');
+}
+
+const schoolName = school ? universityDisplayName(school) : '';
+const title = school ? `${schoolName} 졸업스냅 작가` : '학교를 찾을 수 없어요';
+const description = school
+  ? `${schoolName}에서 촬영 가능한 졸업스냅 작가 ${school.artistCount}명의 작품을 디어블룸에서 둘러보고 비교해 보세요.`
+  : undefined;
+
+// 그리드 카드는 썸네일 한 장만 쓰므로 사진 목록은 island props 에서 뺀다(snaps 목록과 같은 이유).
+const islandPage: ArtworkPage = {
+  ...page,
+  artworkList: page.artworkList.map((artwork) => {
+    const trimmed = { ...artwork };
+    delete trimmed.photoList;
+    return trimmed;
+  }),
+};
+// 무한스크롤 다음 페이지에도 universityId 를 계속 실어야 한다(커서에 필터가 없음).
+const query = school ? toQueryString({ universityId: school.universityId }) : '';
 ---
-<BaseLayout title={`${name} 스냅`}>
-  <h1>학교별 페이지</h1>
-  <p>route: /school/[name]</p>
-  <p>school: {name}</p>
-</BaseLayout>
+
+<AppShellLayout title={title} description={description} noindex={!school || loadFailed} navVariant="light">
+  <AppHeader logoHref="/snaps" />
+
+  <div class="mx-auto max-w-md lg:max-w-screen-xl lg:px-10 lg:pt-6">
+    {loadFailed ? (
+      <p class="px-4 py-16 text-center text-body-4 text-neutral-500">작품을 불러오지 못했어요. 잠시 후 다시 시도해주세요.</p>
+    ) : !school ? (
+      <div class="px-4 py-16 text-center">
+        <h1 class="text-head-2 text-neutral-950">학교를 찾을 수 없어요</h1>
+        <p class="mt-2 text-body-4 text-neutral-500">아직 이 학교에서 촬영하는 작가가 없어요.</p>
+        <a href="/snaps" class="mt-4 inline-block rounded-md border border-neutral-400 px-4 py-2 text-body-5 text-neutral-800">
+          전체 작품 보기
+        </a>
+      </div>
+    ) : (
+      <>
+        <section class="px-5 pb-2 pt-4 lg:px-0">
+          <h1 class="text-head-1 text-neutral-950">{schoolName} 졸업스냅</h1>
+          <p class="mt-1 text-body-5 text-neutral-600">
+            {schoolName}에서 촬영 가능한 작가 {school.artistCount}명 · 작품 {page.totalCount}개
+          </p>
+        </section>
+        {page.artworkList.length === 0 ? (
+          <p class="px-4 py-16 text-center text-body-4 text-neutral-500">아직 등록된 작품이 없어요.</p>
+        ) : (
+          <ArtworkFeed initialPage={islandPage} query={query} client:load />
+        )}
+      </>
+    )}
+  </div>
+</AppShellLayout>

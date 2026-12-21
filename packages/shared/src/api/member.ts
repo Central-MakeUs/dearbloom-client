@@ -48,6 +48,8 @@ export interface CreateArtistPayload {
   nickname: string;
   imageUrl: string;
   regionList: ArtistRegionCode[];
+  /** 촬영 가능 학교(선택, 최대 ARTIST_UNIVERSITY_MAX). 비우면 학교 없이 가입. */
+  universityIdList?: number[];
 }
 
 export interface CreateArtistResult {
