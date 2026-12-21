@@ -1,6 +1,7 @@
 import { apiGet, apiPost, apiPatch, apiPut, apiDelete, type RequestOptions } from './http';
 import type { ArtistRegionCode } from './regions';
 import type { ArtworkDetail, FileType } from './artworks';
+import type { UniversitySummary } from './university';
 
 /**
  * 작가(Artist) API — 모두 로그인(작가) 필요. token 을 넘겨야 합니다.
@@ -16,9 +17,14 @@ export interface ArtistMe {
   /** 조회는 imageUrl, 수정은 artistImageUrl 로 백엔드 필드명이 다름에 유의. */
   imageUrl: string | null;
   regionList: ArtistRegionCode[];
+  /** 촬영 가능한 학교(다니는 학교 아님). 학교명 → ID 순, 없으면 []. */
+  universityList: UniversitySummary[];
   /** 작가 출장비 안내(지역별 금액 등 자유 텍스트) */
   travelFee: string | null;
 }
+
+/** 작가가 등록할 수 있는 촬영 가능 학교 최대 개수(백엔드 검증과 같은 값). */
+export const ARTIST_UNIVERSITY_MAX = 5;
 
 /** 작품 등록/사진교체 시 넘기는 사진 1건 (업로드 완료된 fileUrl 참조) */
 export interface ArtworkPhotoInput {
@@ -78,6 +84,14 @@ export function updateArtistImage(artistImageUrl: string, opts: RequestOptions):
 
 export function updateArtistRegions(regionList: ArtistRegionCode[], opts: RequestOptions): Promise<void> {
   return apiPut<void>('/api/artists/me/regions', { regionList }, opts);
+}
+
+/**
+ * 촬영 가능 학교 전체 교체. 보낸 목록이 최종 상태이고 [] 면 전부 삭제.
+ * 응답은 GET /api/artists/me 와 같은 형태라 저장 후 다시 조회하지 않아도 된다.
+ */
+export function updateArtistUniversities(universityIdList: number[], opts: RequestOptions): Promise<ArtistMe> {
+  return apiPut<ArtistMe>('/api/artists/me/universities', { universityIdList }, opts);
 }
 
 /** 작가 출장비 안내 수정. 빈 문자열을 보내면 비운다. */

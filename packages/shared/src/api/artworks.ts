@@ -42,6 +42,8 @@ export interface ArtworkListParams {
   region?: ArtistRegionCode;
   /** 촬영 희망 인원 1~6. 6 은 화면의 "6인 이상". */
   headCount?: number;
+  /** 촬영 가능 학교. 이 학교를 등록한 작가의 작품만. 다음 페이지에도 계속 같이 보낸다(커서에 필터가 없음). */
+  universityId?: number;
   /** 안 넘기면 LATEST */
   sort?: ArtworkSortOrder;
   /** 첫 페이지는 비우고, 이후엔 직전 응답의 nextCursor 를 그대로 넘깁니다. */
@@ -145,6 +147,7 @@ export async function getArtworkPage(params: ArtworkListParams = {}, opts?: Requ
   }
   if (params.region) qs.set('region', params.region);
   if (params.headCount !== undefined) qs.set('headCount', String(params.headCount));
+  if (params.universityId !== undefined) qs.set('universityId', String(params.universityId));
   if (params.sort) qs.set('sort', params.sort);
   if (params.cursor) qs.set('cursor', params.cursor);
   if (params.size !== undefined) qs.set('size', String(params.size));
